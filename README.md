@@ -1,6 +1,6 @@
 # ItinerarySync – Travel & Excursion Management Platform
 
-An Android mobile application for planning, tracking, and reporting multi-day vacations and scheduled excursions. Built with an object-oriented architecture and local Room/SQLite persistence, with an active cloud-synchronization extension in development using Spring Boot, PostgreSQL, and Docker.
+An Android mobile application for planning, tracking, and reporting multi-day vacations and scheduled excursions. Built with an object-oriented architecture and local Room/SQLite persistence, with an active cloud-synchronization extension in development using Spring Boot, PostgreSQL, and Docker. The Spring Boot Backend can be accessed here: [ItinerarySync Backend](https://github.com/BoyleJonathan23/ItinerarySync-Backend)
 
 ## Shipped Core Features (v1.0 – Android)
 * **Object-Oriented Domain Architecture:** Designed an abstract `ItineraryItem` base class extended by `Vacation` and `Excursion` subclasses to enforce shared behaviors and clean polymorphism across scheduling entities.
