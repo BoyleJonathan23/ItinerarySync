@@ -131,25 +131,24 @@ public class VacationDetails extends AppCompatActivity {
             editIntent.putExtra(EXTRA_VACATION_END_DATE, getTextTrimmed(etEndDate));
             startActivity(editIntent);
         });
+
+        if (vacationId != -1) {
+            repository.getAssociatedExcursionsLive(vacationId).observe(this, excursions -> {
+                currentExcursions = excursions;
+                excursionAdapter.setExcursions(excursions);
+                if (excursions == null || excursions.isEmpty()) {
+                    tvNoExcursions.setText(R.string.no_excursions_found);
+                    tvNoExcursions.setVisibility(View.VISIBLE);
+                } else {
+                    tvNoExcursions.setVisibility(View.GONE);
+                }
+            });
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (vacationId > 0) {
-            refreshExcursions();
-        }
-    }
-
-    private void refreshExcursions() {
-        currentExcursions = repository.getAssociatedExcursions(vacationId);
-        excursionAdapter.setExcursions(currentExcursions);
-        if (currentExcursions == null || currentExcursions.isEmpty()) {
-            tvNoExcursions.setText(R.string.no_excursions_found);
-            tvNoExcursions.setVisibility(View.VISIBLE);
-        } else {
-            tvNoExcursions.setVisibility(View.GONE);
-        }
     }
 
     private void saveVacation() {

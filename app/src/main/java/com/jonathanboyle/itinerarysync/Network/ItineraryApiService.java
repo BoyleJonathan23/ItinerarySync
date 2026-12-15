@@ -29,7 +29,7 @@ public interface ItineraryApiService {
     @DELETE("api/vacations/{id}")
     Call<Void> deleteVacation(@Path("id") long id);
 
-    // --- Excrusions ---
+    // --- Excursions ---
     @GET("api/vacations/{vacationId}/excursions")
     Call<List<ExcursionDto>> getExcursionsByVacationId(@Path("vacationId") long vacationId);
 

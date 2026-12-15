@@ -6,10 +6,11 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class RetrofitClient {
 
     // 10.0.2.2 reaches localhost:8081 on your host PC from the Android Emulator
-    private static final String BASE_URL = "http://10.0.2.2:8081/";
+    private static final String BASE_URL = "http://127.0.0.1:8081/";
     private static volatile ItineraryApiService instance;
 
-    private RetrofitClient() {}
+    private RetrofitClient() {
+    }
 
     public static ItineraryApiService getInstance() {
         if (instance == null) {

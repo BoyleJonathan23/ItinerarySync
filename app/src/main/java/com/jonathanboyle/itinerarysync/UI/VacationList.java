@@ -77,6 +77,17 @@ public class VacationList extends AppCompatActivity {
             startActivity(intent);
         });
 
+        repository.getAllVacationsLive().observe(this, vacations -> {
+            if (vacations != null) {
+                adapter.setVacations(vacations);
+                CharSequence currentQuery = searchView.getQuery();
+                if (currentQuery != null && currentQuery.length() > 0) {
+                    adapter.filter(currentQuery.toString());
+                }
+                updateEmptyState();
+            }
+        });
+
         FloatingActionButton fab = findViewById(R.id.fabAddVacation);
         fab.setOnClickListener(v -> {
             Intent intent = new Intent(VacationList.this, VacationDetails.class);
@@ -102,22 +113,13 @@ public class VacationList extends AppCompatActivity {
 
         requestNotificationPermission();
 
-        repository.syncFromBackend(() -> runOnUiThread(this::refreshList));
+        repository.syncFromBackend(null);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refreshList();
-    }
-
-    private void refreshList() {
-        List<Vacation> vacations = repository.getAllVacations();
-        adapter.setVacations(vacations);
-        if (searchView != null && searchView.getQuery() != null && !searchView.getQuery().toString().isEmpty()) {
-            adapter.filter(searchView.getQuery().toString());
-        }
-        updateEmptyState();
+        repository.syncFromBackend(null);
     }
 
     private void updateEmptyState() {

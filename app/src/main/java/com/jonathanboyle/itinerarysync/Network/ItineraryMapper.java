@@ -14,8 +14,8 @@ public class ItineraryMapper {
             dto.setId((long) entity.getId());
         }
         dto.setTitle(entity.getTitle());
-        dto.setHotel(entity.getHotel());
         dto.setStartDate(DateUtils.toIsoDate(entity.getStartDate()));
+        dto.setHotel(entity.getHotel());
         dto.setEndDate(DateUtils.toIsoDate(entity.getEndDate()));
         return dto;
     }
@@ -26,8 +26,8 @@ public class ItineraryMapper {
         return new Vacation(
                 id,
                 dto.getTitle(),
-                dto.getHotel(),
                 DateUtils.fromIsoDate(dto.getStartDate()),
+                dto.getHotel(),
                 DateUtils.fromIsoDate(dto.getEndDate())
         );
     }
