@@ -1,5 +1,13 @@
 ## 🌐 Live Cloud Deployment
 
+![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Room](https://img.shields.io/badge/Room_DB-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![Retrofit](https://img.shields.io/badge/Retrofit-48B983?style=for-the-badge&logo=square&logoColor=white)
+![JUnit](https://img.shields.io/badge/JUnit_4-25A162?style=for-the-badge&logo=junit5&logoColor=white)
+![Render](https://img.shields.io/badge/API_on_Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
+
+
 > **Backend API:** Powered by a live Spring Boot 3 + PostgreSQL REST API deployed on Render — view
 > the backend repository here:
 > **[itinerarysync-backend](https://github.com/BoyleJonathan23/itinerarysync-backend)**
