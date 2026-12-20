@@ -1,31 +1,32 @@
-## Offline-First Cloud Synchronization Architecture
+## 🌐 Live Cloud Deployment
 
-ItinerarySync uses **SQLite (Room)** as the local source of truth so all CRUD operations work
-seamlessly offline, backed by a **Spring Boot & PostgreSQL** REST API for cloud persistence.
+> **Backend API:** Powered by a live Spring Boot 3 + PostgreSQL REST API deployed on Render — view
+> the backend repository here:
+> **[itinerarysync-backend](https://github.com/BoyleJonathan23/itinerarysync-backend)**
 
-> **Companion Backend
-API:** [ItinerarySync Backend (Spring Boot + PostgreSQL)](https://github.com/BoyleJonathan23/itinerarysync-backend)
+The backend REST API is deployed live on **Render** (Docker) and backed by a **Neon Serverless
+PostgreSQL** database:
 
-### 4-Phase Bi-Directional Sync Engine (`Repository.java`)
+* **Base URL:** `https://itinerarysync-api.onrender.com/api/`
+* **Endpoints:** `GET/POST/PUT/DELETE /api/vacations` and `/api/excursions`
 
-Triggered automatically on lifecycle resume (`onResume`) and guarded by an `AtomicBoolean` lock to
-prevent race conditions, `syncFromBackend()` executes in four ordered phases:
+> **Note:** Render's Free tier spins down after 15 minutes of inactivity. The first request after an
+> idle period may take ~30–60 seconds while the container wakes up; the Android Retrofit client is
+> configured with extended timeouts to handle cold starts gracefully.
 
-1. **Phase 0A — Pending Deletes:** Pushes locally queued deletions (`isPendingDelete = true`) to
-   PostgreSQL—processing child excursions before parent vacations to respect backend relational
-   integrity.
-2. **Phase 0B — Pending Updates:** Pushes offline edits (`isDirty = true`) via `PUT` requests and
-   clears dirty flags upon HTTP 200 confirmation.
-3. **Phase 1 & 2 — Offline Creation & ID Remapping:** Pushes newly created offline vacations
-   (`isSynced = false`) first, captures the PostgreSQL-generated primary key, remaps any child
-   excursions' `vacationId` foreign keys in Room, and then pushes those excursions.
-4. **Phase 3 — State Reconciliation & Pruning:** Pulls the latest server state via `GET`, skips
-   overwriting any rows with unpushed local changes (`isDirty` or `isPendingDelete`), and prunes
-   stale synced rows deleted externally.
+## 🔄 Offline-First Sync Architecture
 
-### Local Setup (Android + Backend)
-
-1. Start the Spring Boot backend on port `8081`.
-2. Forward the local port to your Android emulator or USB-connected device:
-   ```bash
-   adb reverse tcp:8081 tcp:8081
+* **Local Source of Truth:** Room (SQLite) stores vacations and excursions locally with `isSynced`,
+  `isDirty`, and `isPendingDelete` flags.
+* **Unified Sync Pipeline:** All CRUD operations (`insert`, `update`, `delete`) persist locally
+  first and delegate network synchronization exclusively to `Repository.syncFromBackend()`.
+* **Race-Condition Prevention:** A process-wide `static AtomicBoolean isSyncing` lock prevents
+  overlapping background sync threads across multiple activities (`VacationList`, `VacationDetails`,
+  `ExcursionDetails`) from issuing duplicate `POST` or `DELETE` requests.
+* **Phased Execution:**
+    1. **Phase 0A:** Push pending offline deletes (`DELETE`, excursions first then vacations).
+    2. **Phase 0B:** Push pending local edits (`PUT` for dirty synced records).
+    3. **Phase 1:** Push unsynced offline vacations (`POST`) and remap local IDs to server-assigned
+       PostgreSQL IDs across child excursions.
+    4. **Phase 2:** Push unsynced offline excursions (`POST`).
+    5. **Phase 3:** Pull the latest state from PostgreSQL and prune stale local rows.
