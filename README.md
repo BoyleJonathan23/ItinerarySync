@@ -12,6 +12,19 @@
 > the backend repository here:
 > **[itinerarysync-backend](https://github.com/BoyleJonathan23/itinerarysync-backend)**
 
+> ## 📲 Download APK
+
+Try the app directly on any Android device (Android 8.0 / API 26 or higher) without building from
+source:
+
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-Latest_Release-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/BoyleJonathan23/ItinerarySync/releases/latest)
+
+1. Download **`ItinerarySync.apk`** from
+   the [Latest Release](https://github.com/BoyleJonathan23/ItinerarySync/releases/latest) page.
+2. Open the file on your Android device (allow **Install unknown apps** if prompted).
+3. Launch **ItinerarySync**—the first sync may take ~30–60 seconds while the free-tier Render
+   backend wakes up from sleep.
+
 The backend REST API is deployed live on **Render** (Docker) and backed by a **Neon Serverless
 PostgreSQL** database:
 
