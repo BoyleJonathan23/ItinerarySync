@@ -30,7 +30,7 @@ public class Repository {
     private final VacationDAO vacationDAO;
     private final ItineraryApiService apiService;
 
-    private final AtomicBoolean isSyncing = new AtomicBoolean(false);
+    private static final AtomicBoolean isSyncing = new AtomicBoolean(false);
 
     private static final int NUMBER_OF_THREADS = 4;
     private static final ExecutorService databaseExecutor = Executors.newFixedThreadPool(NUMBER_OF_THREADS);
@@ -53,79 +53,36 @@ public class Repository {
 
     public void insert(Vacation vacation) {
         try {
-            long localRowId = databaseExecutor.submit(() ->
-                    vacationDAO.insert(vacation)).get();
-            vacation.setId((int) localRowId);
-            Log.d(TAG, "Local insert complete: localRowId=" + localRowId + ", vacation.getId()=" + vacation.getId());
+            databaseExecutor.submit(() -> {
+                vacation.setSynced(false);
+                long localRowId = vacationDAO.insert(vacation);
+                vacation.setId((int) localRowId);
+                Log.d(TAG, "Local insert complete: localRowId=" + localRowId + ", vacation.getId()=" + vacation.getId());
+                return null;
+            }).get();
         } catch (Exception e) {
             e.printStackTrace();
         }
-
-        // 2. Sync to Spring Boot asynchronously on a background thread (never blocks UI)
-        databaseExecutor.execute(() -> {
-            try {
-                VacationDto dto = ItineraryMapper.toDto(vacation);
-                dto.setId(null); // Ensure POST creates a fresh row in PostgreSQL
-                Response<VacationDto> response = apiService.createVacation(dto).execute();
-                if (response.isSuccessful() && response.body() != null) {
-                    int serverId = response.body().getId().intValue();
-                    int oldLocalId = vacation.getId();
-                    Log.d(TAG, "Swapping vacation ID: local=" + vacation.getId() + " -> server=" + serverId);
-
-                    if (oldLocalId != serverId) {
-                        vacationDAO.delete(vacation);
-                        excursionDAO.updateVacationIdForExcursions(oldLocalId, serverId);
-                    }
-                    vacation.setId(serverId);
-                    vacation.setSynced(true);
-                    vacationDAO.insert(vacation);
-
-                    Log.d(TAG, "Synced new vacation to backend, server ID: " + response.body().getId());
-                } else {
-                    Log.w(TAG, "Backend createVacation failed: HTTP " + response.code());
-                    Log.w(TAG, "Backend failed: HTTP " + response.code() + " on " + response.raw().request().method() + " " + response.raw().request().url());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline or server unreachable during insert: " + e.getMessage());
-            }
-        });
+        syncFromBackend(null);
     }
 
     public void update(Vacation vacation) {
-        boolean wasSynced = false;
         try {
-            wasSynced = databaseExecutor.submit(() -> {
+            databaseExecutor.submit(() -> {
                 Vacation existing = vacationDAO.getVacationByIdSync(vacation.getId());
                 boolean synced = (existing != null && existing.isSynced());
                 vacation.setSynced(synced);
-                vacation.setDirty(synced); // mark dirty upfront if synced; clear below if online PUT succeeds
+                vacation.setDirty(synced);
                 vacationDAO.update(vacation);
-                return synced;
+                return null;
             }).get();
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        if (!wasSynced) {
-            return; // Never synced yet; Phase 1 will POST the updated fields
-        }
-
-        databaseExecutor.execute(() -> {
-            try {
-                VacationDto dto = ItineraryMapper.toDto(vacation);
-                Response<VacationDto> response = apiService.updateVacation(vacation.getId(), dto).execute();
-                if (response.isSuccessful()) {
-                    vacation.setDirty(false);
-                    vacationDAO.update(vacation);
-                    Log.d(TAG, "Synced vacation update to backend: ID " + vacation.getId());
-                } else {
-                    Log.w(TAG, "Backend updateVacation failed: HTTP " + response.code());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline during vacation update, kept isDirty=true for ID:  " + vacation.getId());
-            }
-        });
+        syncFromBackend(null);
     }
+
 
     public void delete(Vacation vacation) {
         boolean wasSynced = false;
@@ -146,99 +103,41 @@ public class Repository {
             e.printStackTrace();
         }
 
-        if (!wasSynced) {
-            return;
+        if (wasSynced) {
+            syncFromBackend(null);
         }
-
-        databaseExecutor.execute(() -> {
-            try {
-                Response<Void> response = apiService.deleteVacation(vacation.getId()).execute();
-                if (response.isSuccessful() || response.code() == 404) {
-                    vacationDAO.delete(vacation);
-                    Log.d(TAG, "Deleted vacation from backend: ID " + vacation.getId());
-                } else {
-                    Log.w(TAG, "Backend deleteVacation failed: HTTP " + response.code());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline during vacation delete, queued isPendingDelete=true for ID: " + vacation.getId());
-            }
-        });
     }
 
     public void insert(Excursion excursion) {
         try {
-            long localRowId = databaseExecutor.submit(() ->
-                    excursionDAO.insert(excursion)).get();
-            excursion.setId((int) localRowId);
+            databaseExecutor.submit(() -> {
+                excursion.setSynced(false);
+                long localRowId = excursionDAO.insert(excursion);
+                excursion.setId((int) localRowId);
+                Log.d(TAG, "Local excursion insert complete: localRowId=" + localRowId + ", excursion.getId()=" + excursion.getId());
+                return null;
+            }).get();
         } catch (Exception e) {
             e.printStackTrace();
         }
-
-        databaseExecutor.execute(() -> {
-            try {
-                ExcursionDto dto = ItineraryMapper.toDto(excursion);
-                dto.setId(null);
-                Response<ExcursionDto> response = apiService
-                        .createExcursion(excursion.getVacationId(), dto)
-                        .execute();
-                if (response.isSuccessful() && response.body() != null) {
-                    int serverId = response.body().getId().intValue();
-                    int oldLocalId = excursion.getId();
-
-                    if (oldLocalId != serverId) {
-                        excursionDAO.delete(excursion);
-                    }
-                    excursion.setId(serverId);
-                    excursion.setSynced(true);
-                    excursionDAO.insert(excursion);
-
-                    Log.d(TAG, "Synced new excursion to backend, server ID: " + response.body().getId());
-                } else {
-                    Log.w(TAG, "Backend createExcursion failed: HTTP " + response.code());
-                    Log.w(TAG, "Backend failed: HTTP " + response.code() + " on " + response.raw().request().method() + " " + response.raw().request().url());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline or server unreachable during excursion insert: " + e.getMessage());
-            }
-        });
+        syncFromBackend(null);
     }
 
     public void update(Excursion excursion) {
-        boolean wasSynced = false;
         try {
-            wasSynced = databaseExecutor.submit(() -> {
+            databaseExecutor.submit(() -> {
                 Excursion existing = excursionDAO.getExcursionByIdSync(excursion.getId());
                 boolean synced = (existing != null && existing.isSynced());
                 excursion.setSynced(synced);
                 excursion.setDirty(synced);
                 excursionDAO.update(excursion);
-                return synced;
+                return null;
             }).get();
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        if (!wasSynced) {
-            return;
-        }
-
-        databaseExecutor.execute(() -> {
-            try {
-                ExcursionDto dto = ItineraryMapper.toDto(excursion);
-                Response<ExcursionDto> response = apiService
-                        .updateExcursion(excursion.getId(), dto)
-                        .execute();
-                if (response.isSuccessful()) {
-                    excursion.setDirty(false);
-                    excursionDAO.update(excursion);
-                    Log.d(TAG, "Synced excursion update to backend: ID" + excursion.getId());
-                } else {
-                    Log.w(TAG, "Backend updateExcursion failed: HTTP " + response.code());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline during excursion update, kept isDirty=true for ID: " + excursion.getId());
-            }
-        });
+        syncFromBackend(null);
     }
 
     public void delete(Excursion excursion) {
@@ -260,25 +159,9 @@ public class Repository {
             e.printStackTrace();
         }
 
-        if (!wasSynced) {
-            return;
+        if (wasSynced) {
+            syncFromBackend(null);
         }
-
-        databaseExecutor.execute(() -> {
-            try {
-                Response<Void> response = apiService
-                        .deleteExcursion(excursion.getId())
-                        .execute();
-                if (response.isSuccessful() || response.code() == 404) {
-                    excursionDAO.delete(excursion);
-                    Log.d(TAG, "Deleted excursion from backend: ID " + excursion.getId());
-                } else {
-                    Log.w(TAG, "Backend deleteExcursion failed: HTTP " + response.code());
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Offline during excursion delete, queued isPendingDelete=true for ID: " + excursion.getId());
-            }
-        });
     }
 
     public List<Excursion> getAssociatedExcursions(int vacationId) {
